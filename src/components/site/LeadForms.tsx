@@ -15,17 +15,52 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { brochureTopics } from "@/data/site";
 
+const FORM_ENDPOINT = "https://formsubmit.co/ajax/sandernijhoffmail@gmail.com";
+
+async function sendForm(subject: string, form: HTMLFormElement) {
+  const data = Object.fromEntries(new FormData(form).entries());
+  const res = await fetch(FORM_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ _subject: subject, _template: "table", _captcha: "false", ...data }),
+  });
+  if (!res.ok) throw new Error("send failed");
+}
+
+function useFormSender(subject: string) {
+  const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSending(true);
+    setFailed(false);
+    try {
+      await sendForm(subject, event.currentTarget);
+      setSubmitted(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSending(false);
+    }
+  }
+  return { submitted, setSubmitted, sending, failed, handleSubmit };
+}
+
+function SendError() {
+  return (
+    <p className="text-sm text-destructive">
+      Versturen is niet gelukt. Probeer het opnieuw of mail ons direct.
+    </p>
+  );
+}
+
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return <label className="text-sm font-semibold text-foreground">{children}</label>;
 }
 
 export function BrochureForm() {
-  const [submitted, setSubmitted] = useState(false);
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmitted(true);
-  }
+  const { submitted, setSubmitted, sending, failed, handleSubmit } = useFormSender("Nieuwe brochure-aanvraag");
 
   if (submitted) {
     return (
@@ -36,7 +71,7 @@ export function BrochureForm() {
           We sturen de brochure zo snel mogelijk naar je toe.
         </p>
         <Button type="button" variant="outline" className="mt-6" onClick={() => setSubmitted(false)}>
-          Nog een aanvraag testen
+          Nog een aanvraag doen
         </Button>
       </div>
     );
@@ -63,22 +98,23 @@ export function BrochureForm() {
       <form className="grid gap-5" onSubmit={handleSubmit}>
         <div className="grid gap-2">
           <FieldLabel>Naam</FieldLabel>
-          <Input required placeholder="Jouw naam" className="h-12 bg-background" />
+          <Input required name="naam" placeholder="Jouw naam" className="h-12 bg-background" />
         </div>
         <div className="grid gap-2">
           <FieldLabel>E-mail</FieldLabel>
-          <Input required type="email" placeholder="naam@voorbeeld.nl" className="h-12 bg-background" />
+          <Input required name="email" type="email" placeholder="naam@voorbeeld.nl" className="h-12 bg-background" />
         </div>
         <div className="grid gap-2">
           <FieldLabel>Waar droom je van?</FieldLabel>
           <Textarea
-            required
+            required name="droom"
             placeholder="Bijvoorbeeld: een huis met uitzicht, een renovatieproject of een plek voor familie."
             className="min-h-32 bg-background"
           />
         </div>
-        <Button type="submit" size="xl" className="justify-self-start">
-          Stuur mij de brochure
+        {failed && <SendError />}
+        <Button type="submit" size="xl" className="justify-self-start" disabled={sending}>
+          {sending ? "Versturen..." : "Stuur mij de brochure"}
         </Button>
       </form>
     </div>
@@ -86,14 +122,9 @@ export function BrochureForm() {
 }
 
 export function ContactForm() {
-  const [submitted, setSubmitted] = useState(false);
+  const { submitted, setSubmitted, sending, failed, handleSubmit } = useFormSender("Nieuw contactbericht");
   const [projectType, setProjectType] = useState("");
   const [budget, setBudget] = useState("");
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmitted(true);
-  }
 
   if (submitted) {
     return (
@@ -118,27 +149,27 @@ export function ContactForm() {
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="grid gap-2">
           <FieldLabel>Voornaam</FieldLabel>
-          <Input required placeholder="Voornaam" className="h-12 bg-background" />
+          <Input required name="voornaam" placeholder="Voornaam" className="h-12 bg-background" />
         </div>
         <div className="grid gap-2">
           <FieldLabel>Achternaam</FieldLabel>
-          <Input required placeholder="Achternaam" className="h-12 bg-background" />
+          <Input required name="achternaam" placeholder="Achternaam" className="h-12 bg-background" />
         </div>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="grid gap-2">
           <FieldLabel>E-mail</FieldLabel>
-          <Input required type="email" placeholder="naam@voorbeeld.nl" className="h-12 bg-background" />
+          <Input required name="email" type="email" placeholder="naam@voorbeeld.nl" className="h-12 bg-background" />
         </div>
         <div className="grid gap-2">
           <FieldLabel>Telefoon</FieldLabel>
-          <Input type="tel" placeholder="+31" className="h-12 bg-background" />
+          <Input name="telefoon" type="tel" placeholder="+31" className="h-12 bg-background" />
         </div>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="grid gap-2">
           <FieldLabel>Waar ben je naar op zoek?</FieldLabel>
-          <Select required value={projectType} onValueChange={setProjectType}>
+          <Select required name="zoekt" value={projectType} onValueChange={setProjectType}>
             <SelectTrigger className="h-12 bg-background">
               <SelectValue placeholder="Maak een keuze" />
             </SelectTrigger>
@@ -153,7 +184,7 @@ export function ContactForm() {
         </div>
         <div className="grid gap-2">
           <FieldLabel>Budget</FieldLabel>
-          <Select required value={budget} onValueChange={setBudget}>
+          <Select required name="budget" value={budget} onValueChange={setBudget}>
             <SelectTrigger className="h-12 bg-background">
               <SelectValue placeholder="Maak een keuze" />
             </SelectTrigger>
@@ -170,13 +201,14 @@ export function ContactForm() {
       <div className="grid gap-2">
         <FieldLabel>Bericht</FieldLabel>
         <Textarea
-          required
+          required name="bericht"
           placeholder="Vertel kort waar je aan denkt. Concreet of nog vaag is allebei goed."
           className="min-h-40 bg-background"
         />
       </div>
-      <Button type="submit" size="xl" className="justify-self-start">
-        Vertel ons over jouw droom
+      {failed && <SendError />}
+      <Button type="submit" size="xl" className="justify-self-start" disabled={sending}>
+        {sending ? "Versturen..." : "Vertel ons over jouw droom"}
       </Button>
     </form>
   );
